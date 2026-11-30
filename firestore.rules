@@ -1,0 +1,37 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isUser(uid);
+      allow create, update: if isUser(uid) &&
+        request.resource.data.emailLower == request.auth.token.email.lower();
+      allow delete: if false;
+    }
+
+    match /hikes/{hikeId} {
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn() &&
+        resource.data.ownerId == request.auth.uid &&
+        request.resource.data.ownerId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /chunks/{chunkId} {
+        allow read: if signedIn() &&
+          get(/databases/$(database)/documents/hikes/$(hikeId)).data.ownerId == request.auth.uid;
+
+        allow write: if signedIn() &&
+          getAfter(/databases/$(database)/documents/hikes/$(hikeId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

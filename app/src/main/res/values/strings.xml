@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TrailBuddy</string>
+
+    <string name="channel_tracking_name">Inregistrare traseu</string>
+    <string name="channel_tracking_description">Notificarea permanenta cat timp se inregistreaza traseul</string>
+</resources>
