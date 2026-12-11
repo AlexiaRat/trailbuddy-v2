@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import ro.pub.cs.systems.eim.trailbuddy.watch.BluetoothLink
+import ro.pub.cs.systems.eim.trailbuddy.watch.ChatEntry
 import ro.pub.cs.systems.eim.trailbuddy.watch.WatchMessage
 
 data class WatchUiState(
@@ -19,7 +20,16 @@ data class WatchUiState(
     val hike: WatchMessage.HikeState? = null,
     val permissionMissing: Boolean = false,
     val lastError: String? = null,
+    val messages: List<ChatEntry> = emptyList(),
+    val sos: SosPhase = SosPhase.None,
 )
+
+sealed interface SosPhase {
+    data object None : SosPhase
+    data class Countdown(val secondsLeft: Int) : SosPhase
+    // delivered = telefonul e conectat si mesajul a plecat
+    data class Sent(val delivered: Boolean) : SosPhase
+}
 
 class WatchStateHolder {
     private val _state = MutableStateFlow(WatchUiState())

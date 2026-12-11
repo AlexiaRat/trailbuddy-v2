@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +52,11 @@ import kotlinx.coroutines.delay
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.ActiveTimer
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.HikeFormat
 import ro.pub.cs.systems.eim.trailbuddy.watch.BluetoothLink
+import ro.pub.cs.systems.eim.trailbuddy.watch.ChatDirection
+import ro.pub.cs.systems.eim.trailbuddy.watch.ChatEntry
+import ro.pub.cs.systems.eim.trailbuddy.watch.QuickReplyCode
 import ro.pub.cs.systems.eim.trailbuddy.watch.WatchMessage
+import ro.pub.cs.systems.eim.trailbuddy.wear.SosPhase
 import ro.pub.cs.systems.eim.trailbuddy.wear.WatchUiState
 import ro.pub.cs.systems.eim.trailbuddy.wear.WearApp
 
@@ -82,6 +88,9 @@ fun WearRoot(app: WearApp) {
         HikeScreen(
             state = state,
             onCommand = { action -> app.link.send(WatchMessage.Command(action)) },
+            onQuickReply = app.link::sendQuickReply,
+            onSos = app.link::startSos,
+            onCancelSos = app.link::cancelSos,
             onConnect = {
                 if (state.permissionMissing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
@@ -94,7 +103,14 @@ fun WearRoot(app: WearApp) {
 }
 
 @Composable
-private fun HikeScreen(state: WatchUiState, onCommand: (String) -> Unit, onConnect: () -> Unit) {
+private fun HikeScreen(
+    state: WatchUiState,
+    onCommand: (String) -> Unit,
+    onQuickReply: (QuickReplyCode) -> Unit,
+    onSos: () -> Unit,
+    onCancelSos: () -> Unit,
+    onConnect: () -> Unit,
+) {
     val listState = rememberScalingLazyListState()
     val hike = state.hike
     val connected = state.bluetoothState == BluetoothLink.STATE_CONNECTED
@@ -131,6 +147,12 @@ private fun HikeScreen(state: WatchUiState, onCommand: (String) -> Unit, onConne
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item { ConnectionRow(state) }
+
+            when (val sos = state.sos) {
+                is SosPhase.Countdown -> item { SosCountdown(sos.secondsLeft, onCancelSos) }
+                is SosPhase.Sent -> item { SosSent(sos.delivered, onCancelSos) }
+                SosPhase.None -> Unit
+            }
 
             item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -246,6 +268,117 @@ private fun HikeScreen(state: WatchUiState, onCommand: (String) -> Unit, onConne
                     )
                 }
             }
+
+            item { SectionLabel("Mesaje") }
+            val recent = state.messages.take(3)
+            if (recent.isEmpty()) {
+                item {
+                    Text(
+                        "Ce scrii pe telefon apare aici",
+                        style = MaterialTheme.typography.caption2,
+                        color = MaterialTheme.colors.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            items(recent.size) { index -> MessageCard(recent[index]) }
+
+            if (connected) {
+                items(QuickReplyCode.entries.size) { index ->
+                    val code = QuickReplyCode.entries[index]
+                    Chip(
+                        onClick = { onQuickReply(code) },
+                        label = { Text(code.label) },
+                        colors = ChipDefaults.secondaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            if (state.sos == SosPhase.None) {
+                item {
+                    Chip(
+                        onClick = onSos,
+                        label = { Text("SOS") },
+                        secondaryLabel = { Text("Porneste numaratoarea") },
+                        colors = ChipDefaults.chipColors(
+                            backgroundColor = MaterialTheme.colors.error,
+                            contentColor = MaterialTheme.colors.onError,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SosCountdown(secondsLeft: Int, onCancel: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("SOS in", style = MaterialTheme.typography.caption2, color = MaterialTheme.colors.error)
+        Text(
+            secondsLeft.toString(),
+            style = MaterialTheme.typography.display1,
+            color = MaterialTheme.colors.error,
+        )
+        Chip(
+            onClick = onCancel,
+            label = { Text("Anuleaza") },
+            colors = ChipDefaults.primaryChipColors(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun SosSent(delivered: Boolean, onCancel: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            if (delivered) "SOS trimis telefonului" else "Telefonul nu e conectat. Trimit SOS-ul cand se conecteaza",
+            style = MaterialTheme.typography.caption1,
+            color = MaterialTheme.colors.error,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(4.dp))
+        Chip(
+            onClick = onCancel,
+            label = { Text("Sunt OK") },
+            secondaryLabel = { Text("Anuleaza alerta") },
+            colors = ChipDefaults.primaryChipColors(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.caption3,
+        color = MaterialTheme.colors.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun MessageCard(entry: ChatEntry) {
+    val mine = entry.direction == ChatDirection.OUT
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (mine) MaterialTheme.colors.primaryVariant else MaterialTheme.colors.surface)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(if (mine) "Tu" else "Telefon", style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.onSurfaceVariant)
+        Text(entry.text, style = MaterialTheme.typography.body2)
+        if (mine) {
+            Text(
+                if (entry.delivered) "livrat" else "trimis",
+                style = MaterialTheme.typography.caption3,
+                color = MaterialTheme.colors.onSurfaceVariant,
+            )
         }
     }
 }
