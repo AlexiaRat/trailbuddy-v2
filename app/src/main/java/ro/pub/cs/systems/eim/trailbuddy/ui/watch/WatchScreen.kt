@@ -4,7 +4,27 @@ import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +58,11 @@ import ro.pub.cs.systems.eim.trailbuddy.ui.components.SettingsRow
 import ro.pub.cs.systems.eim.trailbuddy.ui.components.StatusPill
 import ro.pub.cs.systems.eim.trailbuddy.ui.theme.TbIcons
 import ro.pub.cs.systems.eim.trailbuddy.ui.theme.TbSpacing
+import ro.pub.cs.systems.eim.trailbuddy.util.Intents
 import ro.pub.cs.systems.eim.trailbuddy.watch.BluetoothLink
+import ro.pub.cs.systems.eim.trailbuddy.watch.ChatDirection
+import ro.pub.cs.systems.eim.trailbuddy.watch.ChatEntry
+import ro.pub.cs.systems.eim.trailbuddy.watch.WatchTexts
 import ro.pub.cs.systems.eim.trailbuddy.watch.WatchLinkState
 
 @Composable
@@ -111,6 +135,20 @@ fun WatchScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             if (link.bluetoothState != BluetoothLink.STATE_CONNECTED) InlineBanner(text = error, tone = PillTone.Info)
         }
 
+        link.sosAt?.let { at ->
+            WatchSosBanner(
+                at = at,
+                onCall = { Intents.launch(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) },
+                onDismiss = watchLink::dismissSos,
+            )
+        }
+
+        WatchChat(
+            messages = link.messages,
+            connected = link.bluetoothState == BluetoothLink.STATE_CONNECTED,
+            onSend = watchLink::sendText,
+        )
+
         SettingsGroup(title = "Cum il conectezi") {
             SettingsRow(
                 title = "Imperecheaza ceasul",
@@ -124,9 +162,105 @@ fun WatchScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 title = "Porneste o drumetie",
                 subtitle = "Pe ceas vezi timpul si distanta, poti pune pauza sau opri traseul",
             )
+            SettingsRow(
+                title = "Mesaje si SOS",
+                subtitle = "Ce scrii aici apare pe ceas cu vibratie. De pe ceas poti raspunde rapid sau trimite SOS",
+            )
         }
     }
 }
+
+@Composable
+private fun WatchSosBanner(at: Long, onCall: () -> Unit, onDismiss: () -> Unit) {
+    InlineBanner(
+        title = "SOS de pe ceas",
+        text = "Trimis la ${TIME.format(Date(at))}. Daca nu a fost din greseala, suna la 112.",
+        tone = PillTone.Danger,
+        action = {
+            Row(horizontalArrangement = Arrangement.spacedBy(TbSpacing.sm)) {
+                PrimaryActionButton(text = "Suna la 112", onClick = onCall, tone = ActionTone.Danger)
+                PrimaryActionButton(text = "Inchide", onClick = onDismiss, tone = ActionTone.Outline)
+            }
+        },
+    )
+}
+
+@Composable
+private fun WatchChat(messages: List<ChatEntry>, connected: Boolean, onSend: (String) -> Boolean) {
+    var draft by rememberSaveable { mutableStateOf("") }
+    val send: (String) -> Unit = { text -> if (onSend(text)) draft = "" }
+
+    SettingsGroup(title = "Mesaje cu ceasul") {
+        Column(
+            Modifier.padding(TbSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(TbSpacing.sm),
+        ) {
+            if (messages.isEmpty()) {
+                Text(
+                    "Niciun mesaj inca. Scrie ceva si apare pe ceas.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            // cele mai vechi sus, ca intr-o conversatie
+            messages.take(20).asReversed().forEach { ChatBubble(it) }
+
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(TbSpacing.sm),
+            ) {
+                WatchTexts.PRESETS.forEach { preset ->
+                    AssistChip(onClick = { send(preset) }, label = { Text(preset) }, enabled = connected)
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(WatchTexts.MAX_LENGTH) },
+                    placeholder = { Text(if (connected) "Mesaj pentru ceas" else "Conecteaza ceasul ca sa trimiti") },
+                    enabled = connected,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { send(draft) }),
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { send(draft) }, enabled = connected && draft.isNotBlank()) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Trimite")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatBubble(entry: ChatEntry) {
+    val mine = entry.direction == ChatDirection.OUT
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+        Column(
+            Modifier
+                .widthIn(max = 280.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
+        ) {
+            Text(
+                entry.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            )
+            val meta = TIME.format(Date(entry.at)) + if (mine) (if (entry.delivered) " · livrat" else " · trimis") else ""
+            Text(
+                meta,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private val TIME = SimpleDateFormat("HH:mm", Locale.forLanguageTag("ro-RO"))
 
 private fun statusOf(link: WatchLinkState): Pair<String, PillTone> = when (link.bluetoothState) {
     BluetoothLink.STATE_CONNECTED -> "Conectat cu ${link.deviceName ?: "ceasul"}" to PillTone.Success

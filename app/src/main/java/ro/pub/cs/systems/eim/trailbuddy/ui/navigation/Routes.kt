@@ -13,3 +13,6 @@ data object ProfileRoute
 
 @Serializable
 data object WatchLinkRoute
+
+@Serializable
+data object LocalGroupRoute

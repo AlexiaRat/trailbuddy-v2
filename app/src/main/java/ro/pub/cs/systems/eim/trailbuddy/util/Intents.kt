@@ -16,6 +16,9 @@ object Intents {
         return Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(label)})"))
     }
 
+    fun mapsLink(latitude: Double, longitude: Double): String =
+        String.format(Locale.ROOT, "https://maps.google.com/?q=%.5f,%.5f", latitude, longitude)
+
     fun shareText(text: String): Intent =
         Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)
 

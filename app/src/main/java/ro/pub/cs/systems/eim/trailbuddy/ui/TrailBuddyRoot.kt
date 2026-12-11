@@ -76,6 +76,8 @@ import ro.pub.cs.systems.eim.trailbuddy.ui.navigation.HistoryRoute
 import ro.pub.cs.systems.eim.trailbuddy.ui.onboarding.OnboardingScreen
 import ro.pub.cs.systems.eim.trailbuddy.ui.navigation.ProfileRoute
 import ro.pub.cs.systems.eim.trailbuddy.ui.navigation.RecordRoute
+import ro.pub.cs.systems.eim.trailbuddy.ui.local.LocalGroupScreen
+import ro.pub.cs.systems.eim.trailbuddy.ui.navigation.LocalGroupRoute
 import ro.pub.cs.systems.eim.trailbuddy.ui.navigation.WatchLinkRoute
 import ro.pub.cs.systems.eim.trailbuddy.ui.watch.WatchScreen
 import ro.pub.cs.systems.eim.trailbuddy.ui.profile.ProfileScreen
@@ -285,7 +287,11 @@ private fun MainScaffold(
                     user = user,
                     onOpenSettings = onOpenSettings,
                     onOpenWatch = { navController.navigate(WatchLinkRoute) { launchSingleTop = true } },
+                    onOpenLocalGroup = { navController.navigate(LocalGroupRoute) { launchSingleTop = true } },
                 )
+            }
+            composable<LocalGroupRoute> {
+                LocalGroupScreen(onBack = { navController.popBackStack<LocalGroupRoute>(inclusive = true) })
             }
             composable<WatchLinkRoute> {
                 WatchScreen(onBack = { navController.popBackStack<WatchLinkRoute>(inclusive = true) })

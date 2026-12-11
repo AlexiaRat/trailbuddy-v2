@@ -16,6 +16,7 @@ import ro.pub.cs.systems.eim.trailbuddy.data.sync.SyncEngine
 import ro.pub.cs.systems.eim.trailbuddy.data.sync.SyncScheduler
 import ro.pub.cs.systems.eim.trailbuddy.data.weather.OpenMeteoApi
 import ro.pub.cs.systems.eim.trailbuddy.data.weather.WeatherRepository
+import ro.pub.cs.systems.eim.trailbuddy.local.LocalGroupManager
 import ro.pub.cs.systems.eim.trailbuddy.notifications.NotificationHelper
 import ro.pub.cs.systems.eim.trailbuddy.tracking.LocationClient
 import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingStateHolder
@@ -61,5 +62,9 @@ class AppContainer(private val app: Application) {
         }
     }
 
-    val watchLink by lazy { WatchLinkManager(app, appScope, trackingState) }
+    val watchLink by lazy { WatchLinkManager(app, appScope, trackingState, notifications) }
+
+    val localGroup by lazy {
+        LocalGroupManager(app, trackingState, notifications) { authRepository.currentSession?.displayName ?: "Drumet" }
+    }
 }

@@ -100,6 +100,7 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit,
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
     onOpenWatch: () -> Unit = {},
+    onOpenLocalGroup: () -> Unit = {},
 ) {
     val totals by viewModel.totals.collectAsStateWithLifecycle()
     val tracking by viewModel.tracking.collectAsStateWithLifecycle()
@@ -172,6 +173,14 @@ fun ProfileScreen(
                     subtitle = "Distanta si timpul pe ceas, prin Bluetooth",
                     icon = TbIcons.Watch,
                     onClick = onOpenWatch,
+                )
+            }
+            SettingsGroup(title = "Fara semnal") {
+                SettingsRow(
+                    title = "Grup local (Wi-Fi)",
+                    subtitle = "Mesaje si SOS cu telefoanele din acelasi Wi-Fi, fara internet",
+                    icon = TbIcons.Group,
+                    onClick = onOpenLocalGroup,
                 )
             }
             SettingsGroup(title = "Cont") {

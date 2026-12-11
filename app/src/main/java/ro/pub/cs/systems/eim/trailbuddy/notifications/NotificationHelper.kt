@@ -9,16 +9,19 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import ro.pub.cs.systems.eim.trailbuddy.R
+import ro.pub.cs.systems.eim.trailbuddy.domain.model.TrackPoint
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.HikeFormat
 import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingService
 import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingStatus
 import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingUiState
 import ro.pub.cs.systems.eim.trailbuddy.ui.MainActivity
+import ro.pub.cs.systems.eim.trailbuddy.util.Intents
 
 class NotificationHelper(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
@@ -71,6 +74,77 @@ class NotificationHelper(private val context: Context) {
 
     fun updateTracking(state: TrackingUiState) = post(ID_TRACKING, trackingNotification(state))
 
+    fun showWatchReply(from: String, text: String) {
+        val notification = NotificationCompat.Builder(context, CHANNEL_WATCH)
+            .setSmallIcon(R.drawable.ic_stat_trailbuddy)
+            .setContentTitle(from)
+            .setContentText(text)
+            .setContentIntent(openAppIntent(REQUEST_OPEN_APP))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .build()
+        post(ID_WATCH_REPLY, notification)
+    }
+
+    // SOS pornit de pe ceas: alerta pe telefon, cu apel la 112 si trimiterea locatiei
+    fun showWatchSos(lastFix: TrackPoint?) {
+        val builder = NotificationCompat.Builder(context, CHANNEL_WATCH_SOS)
+            .setSmallIcon(R.drawable.ic_stat_trailbuddy)
+            .setContentTitle("SOS de pe ceas")
+            .setContentText("Ai cerut ajutor de pe ceas. Suna la 112 sau trimite locatia cuiva.")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setContentIntent(openAppIntent(REQUEST_OPEN_APP))
+            .setOngoing(true)
+            .addAction(0, "Suna la 112", activityIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")), REQUEST_DIAL))
+        if (lastFix != null) {
+            val text = "SOS TrailBuddy: am nevoie de ajutor. Locatia mea: " +
+                Intents.mapsLink(lastFix.latitude, lastFix.longitude)
+            builder.addAction(0, "Trimite locatia", activityIntent(Intents.shareText(text), REQUEST_SHARE_LOCATION))
+        }
+        post(ID_WATCH_SOS, builder.build())
+    }
+
+    fun cancelWatchSos() = manager.cancel(ID_WATCH_SOS)
+
+    fun showLocalMessage(from: String, text: String) {
+        val notification = NotificationCompat.Builder(context, CHANNEL_LOCAL)
+            .setSmallIcon(R.drawable.ic_stat_trailbuddy)
+            .setContentTitle(from)
+            .setContentText(text)
+            .setContentIntent(openAppIntent(REQUEST_OPEN_APP))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .build()
+        post(ID_LOCAL_MESSAGE, notification)
+    }
+
+    // SOS primit de la alt telefon din grupul local (fara internet)
+    fun showLocalSos(from: String, lat: Double?, lon: Double?) {
+        val builder = NotificationCompat.Builder(context, CHANNEL_LOCAL_SOS)
+            .setSmallIcon(R.drawable.ic_stat_trailbuddy)
+            .setContentTitle("SOS de la $from")
+            .setContentText(if (lat != null) "Are nevoie de ajutor. Vezi locatia pe harta." else "Are nevoie de ajutor.")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setContentIntent(openAppIntent(REQUEST_OPEN_APP))
+            .setAutoCancel(true)
+        if (lat != null && lon != null) {
+            builder.addAction(0, "Deschide in Maps", activityIntent(Intents.openInMaps(lat, lon, "SOS $from"), REQUEST_LOCAL_SOS_MAP))
+        }
+        builder.addAction(0, "Suna la 112", activityIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")), REQUEST_LOCAL_SOS_DIAL))
+        post(ID_LOCAL_SOS, builder.build())
+    }
+
+    fun cancelLocalSos() = manager.cancel(ID_LOCAL_SOS)
+
+    private fun activityIntent(intent: Intent, requestCode: Int): PendingIntent = PendingIntent.getActivity(
+        context,
+        requestCode,
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     private fun openAppIntent(requestCode: Int): PendingIntent = PendingIntent.getActivity(
         context,
         requestCode,
@@ -80,13 +154,25 @@ class NotificationHelper(private val context: Context) {
 
     companion object {
         const val CHANNEL_TRACKING = "tracking"
+        const val CHANNEL_WATCH = "watch"
+        const val CHANNEL_WATCH_SOS = "watch_sos"
+        const val CHANNEL_LOCAL = "local_group"
+        const val CHANNEL_LOCAL_SOS = "local_sos"
 
         const val ID_TRACKING = 1
+        const val ID_WATCH_REPLY = 2
+        const val ID_WATCH_SOS = 3
+        const val ID_LOCAL_MESSAGE = 4
+        const val ID_LOCAL_SOS = 5
 
         private const val REQUEST_OPEN_APP = 100
         private const val REQUEST_PAUSE = 101
         private const val REQUEST_RESUME = 102
         private const val REQUEST_STOP = 103
+        private const val REQUEST_DIAL = 104
+        private const val REQUEST_SHARE_LOCATION = 105
+        private const val REQUEST_LOCAL_SOS_MAP = 106
+        private const val REQUEST_LOCAL_SOS_DIAL = 107
 
         fun createChannels(context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java)
@@ -96,6 +182,30 @@ class NotificationHelper(private val context: Context) {
                 NotificationManager.IMPORTANCE_LOW,
             ).apply { description = context.getString(R.string.channel_tracking_description) }
             manager.createNotificationChannel(tracking)
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_WATCH,
+                    context.getString(R.string.channel_watch_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ),
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_WATCH_SOS,
+                    context.getString(R.string.channel_watch_sos_name),
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply { enableVibration(true) },
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_LOCAL, context.getString(R.string.channel_local_name), NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_LOCAL_SOS,
+                    context.getString(R.string.channel_local_sos_name),
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply { enableVibration(true) },
+            )
         }
     }
 }

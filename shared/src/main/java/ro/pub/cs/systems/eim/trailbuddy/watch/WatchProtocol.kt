@@ -34,6 +34,31 @@ sealed interface WatchMessage {
     @Serializable
     @SerialName("ping")
     data class Ping(val timestamp: Long) : WatchMessage
+
+    // telefon -> ceas: mesaj text afisat pe ceas, cu vibratie
+    @Serializable
+    @SerialName("text")
+    data class TextMessage(val id: Long, val text: String, val sentAt: Long) : WatchMessage
+
+    // ceas -> telefon: raspuns rapid ales pe ceas (code = QuickReplyCode)
+    @Serializable
+    @SerialName("quick_reply")
+    data class QuickReply(val id: Long, val code: String, val text: String, val sentAt: Long) : WatchMessage
+
+    // confirmarea ca un TextMessage / QuickReply a ajuns
+    @Serializable
+    @SerialName("ack")
+    data class Ack(val id: Long) : WatchMessage
+
+    // ceas -> telefon: SOS confirmat pe ceas dupa numaratoare
+    @Serializable
+    @SerialName("sos")
+    data class Sos(val sentAt: Long) : WatchMessage
+
+    // ceas -> telefon: alerta anulata ("Sunt OK")
+    @Serializable
+    @SerialName("sos_cancel")
+    data object SosCancel : WatchMessage
 }
 
 object WatchProtocol {

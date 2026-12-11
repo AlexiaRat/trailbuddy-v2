@@ -4,4 +4,8 @@
 
     <string name="channel_tracking_name">Inregistrare traseu</string>
     <string name="channel_tracking_description">Notificarea permanenta cat timp se inregistreaza traseul</string>
+    <string name="channel_watch_name">Mesaje de la ceas</string>
+    <string name="channel_watch_sos_name">SOS de pe ceas</string>
+    <string name="channel_local_name">Mesaje din grupul local</string>
+    <string name="channel_local_sos_name">SOS din grupul local</string>
 </resources>
