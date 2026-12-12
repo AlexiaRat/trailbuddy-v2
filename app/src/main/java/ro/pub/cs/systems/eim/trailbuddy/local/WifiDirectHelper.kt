@@ -25,17 +25,11 @@ data class WifiDirectState(
     val enabled: Boolean = false,
     val searching: Boolean = false,
     val devices: List<P2pDevice> = emptyList(),
-    // null = nu suntem intr-un grup; true = noi suntem proprietarul grupului
     val isOwner: Boolean? = null,
     val error: String? = null,
 )
 
-/**
- * Wi-Fi Direct: telefoanele formeaza o retea intre ele, fara router si fara internet. Unul devine
- * proprietarul grupului (IP 192.168.49.1), ceilalti se conecteaza la el; peste retea rulam aceleasi
- * socketuri TCP. Starea vine prin broadcast-urile sistemului WIFI_P2P_*.
- */
-@SuppressLint("MissingPermission") // verificat cu hasPermission() inainte de cautare si conectare
+@SuppressLint("MissingPermission")
 class WifiDirectHelper(
     private val context: Context,
     private val onGroupReady: (isOwner: Boolean, ownerIp: String?) -> Unit,
@@ -68,7 +62,6 @@ class WifiDirectHelper(
             addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
         }
-        // broadcast-uri de sistem protejate: doar sistemul le poate trimite
         ContextCompat.registerReceiver(context.applicationContext, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         registered = true
     }

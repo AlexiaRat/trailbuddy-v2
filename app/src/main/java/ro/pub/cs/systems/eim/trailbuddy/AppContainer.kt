@@ -16,7 +16,10 @@ import ro.pub.cs.systems.eim.trailbuddy.data.sync.SyncEngine
 import ro.pub.cs.systems.eim.trailbuddy.data.sync.SyncScheduler
 import ro.pub.cs.systems.eim.trailbuddy.data.weather.OpenMeteoApi
 import ro.pub.cs.systems.eim.trailbuddy.data.weather.WeatherRepository
+import ro.pub.cs.systems.eim.trailbuddy.data.places.HikePlaces
+import ro.pub.cs.systems.eim.trailbuddy.data.places.PlaceResolver
 import ro.pub.cs.systems.eim.trailbuddy.local.LocalGroupManager
+import ro.pub.cs.systems.eim.trailbuddy.tracking.ReturnToStartGeofence
 import ro.pub.cs.systems.eim.trailbuddy.notifications.NotificationHelper
 import ro.pub.cs.systems.eim.trailbuddy.tracking.LocationClient
 import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingStateHolder
@@ -61,6 +64,10 @@ class AppContainer(private val app: Application) {
             SyncScheduler.requestSync(app)
         }
     }
+
+    val hikePlaces by lazy { HikePlaces(hikeRepository, PlaceResolver(app)) }
+
+    val returnToStartGeofence by lazy { ReturnToStartGeofence(app) }
 
     val watchLink by lazy { WatchLinkManager(app, appScope, trackingState, notifications) }
 

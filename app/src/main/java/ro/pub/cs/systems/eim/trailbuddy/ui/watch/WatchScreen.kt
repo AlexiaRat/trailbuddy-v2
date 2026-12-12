@@ -202,7 +202,6 @@ private fun WatchChat(messages: List<ChatEntry>, connected: Boolean, onSend: (St
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            // cele mai vechi sus, ca intr-o conversatie
             messages.take(20).asReversed().forEach { ChatBubble(it) }
 
             Row(

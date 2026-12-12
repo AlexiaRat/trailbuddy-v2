@@ -30,6 +30,7 @@ import ro.pub.cs.systems.eim.trailbuddy.data.HikeRepository
 import ro.pub.cs.systems.eim.trailbuddy.data.local.HikeStatus
 import ro.pub.cs.systems.eim.trailbuddy.data.local.timer
 import ro.pub.cs.systems.eim.trailbuddy.data.settings.AppSettings
+import ro.pub.cs.systems.eim.trailbuddy.domain.geo.ReturnToStart
 import ro.pub.cs.systems.eim.trailbuddy.domain.model.TrackPoint
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.ActiveTimer
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.AddResult
@@ -53,6 +54,8 @@ class TrackingService : Service() {
     private val path = ArrayList<TrackPoint>()
     private var lastFixElapsed = 0L
     private var settings = AppSettings()
+
+    private var geofenceArmed = false
 
     private var locationJob: Job? = null
     private var tickerJob: Job? = null
@@ -147,6 +150,7 @@ class TrackingService : Service() {
             timer = timer.pause(System.currentTimeMillis())
             persist(HikeStatus.PAUSED)
             publish()
+            disarmGeofence()
         }
 
         locationJob?.cancel()
@@ -180,8 +184,10 @@ class TrackingService : Service() {
             val finished = container.hikeRepository.finishHike(id, accumulator.stats(), timer, path.size)
             hikeId = null
             path.clear()
+            disarmGeofence()
             finished?.id
         }
+        if (finishedId != null) container.appScope.launch { runCatching { container.hikePlaces.ensure(finishedId) } }
         container.trackingState.update { TrackingUiState(lastFinishedHikeId = finishedId) }
         Log.i(TAG, "inregistrare incheiata: $finishedId")
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -205,6 +211,7 @@ class TrackingService : Service() {
                 container.hikeRepository.appendPoint(id, seq++, point)
                 path += point
                 persist(HikeStatus.RECORDING)
+                maybeArmGeofence(point)
             } else if (result != AddResult.JITTER) {
                 Log.d(TAG, "punct ignorat: $result (precizie ${point.accuracy} m)")
             }
@@ -218,6 +225,20 @@ class TrackingService : Service() {
             }
             if (result == AddResult.ACCEPTED) publish()
         }
+    }
+
+    private fun maybeArmGeofence(current: TrackPoint) {
+        if (!settings.returnToStartAlert) return
+        val start = path.firstOrNull() ?: return
+        if (!ReturnToStart.shouldArm(start.latitude, start.longitude, current.latitude, current.longitude, geofenceArmed)) return
+        geofenceArmed = true
+        scope.launch { container.returnToStartGeofence.add(start.latitude, start.longitude) }
+    }
+
+    private fun disarmGeofence() {
+        if (!geofenceArmed) return
+        geofenceArmed = false
+        container.appScope.launch { container.returnToStartGeofence.remove() }
     }
 
     private fun startLocationUpdates() {

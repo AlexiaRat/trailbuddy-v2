@@ -1,5 +1,6 @@
 package ro.pub.cs.systems.eim.trailbuddy.ui.detail
 
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -38,6 +39,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,8 +55,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ro.pub.cs.systems.eim.trailbuddy.BuildConfig
+import kotlinx.coroutines.launch
 import ro.pub.cs.systems.eim.trailbuddy.data.local.HikeEntity
 import ro.pub.cs.systems.eim.trailbuddy.domain.model.TrackPoint
+import ro.pub.cs.systems.eim.trailbuddy.domain.places.PlaceNames
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.HikeFormat
 import ro.pub.cs.systems.eim.trailbuddy.domain.sync.LocalSyncState
 import ro.pub.cs.systems.eim.trailbuddy.ui.components.ActionTone
@@ -115,6 +119,17 @@ fun HikeDetailScreen(
     }
 
     val share: () -> Unit = { Intents.launch(context, Intents.shareText(viewModel.shareSummary())) }
+    val exportScope = rememberCoroutineScope()
+    val exportGpx: () -> Unit = {
+        exportScope.launch {
+            val file = viewModel.exportGpx()
+            if (file != null) {
+                Intents.launch(context, Intents.shareGpx(context, file))
+            } else {
+                Toast.makeText(context, "Nu am putut exporta traseul", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val sheetScroll = rememberScrollState()
 
@@ -193,6 +208,7 @@ fun HikeDetailScreen(
                     points = points,
                     canSync = viewModel.canSync,
                     onShare = share,
+                    onExportGpx = exportGpx,
                     onOpenInMaps = { start ->
                         Intents.launch(context, Intents.openInMaps(start.latitude, start.longitude, "Start: ${current.name}"))
                     },
@@ -318,6 +334,7 @@ private fun ColumnScope.SheetContent(
     points: List<TrackPoint>,
     canSync: Boolean,
     onShare: () -> Unit,
+    onExportGpx: () -> Unit,
     onOpenInMaps: (TrackPoint) -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -325,6 +342,10 @@ private fun ColumnScope.SheetContent(
     Column(verticalArrangement = Arrangement.spacedBy(TbSpacing.xs), modifier = Modifier.staggeredAppear(0)) {
         Text(hike.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val route = remember(hike.startPlace, hike.endPlace, points.size) { routeText(hike, points) }
+        if (route != null) {
+            Text(route, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        }
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -387,6 +408,12 @@ private fun ColumnScope.SheetContent(
                 )
             }
         }
+        PrimaryActionButton(
+            text = "Exporta GPX",
+            onClick = onExportGpx,
+            tone = ActionTone.Outline,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     TextButton(
@@ -455,6 +482,17 @@ internal fun gpsPointsText(count: Int): String = when {
     count == 1 -> "1 punct GPS"
     count >= 20 && (count % 100 == 0 || count % 100 >= 20) -> "$count de puncte GPS"
     else -> "$count puncte GPS"
+}
+
+internal fun routeText(hike: HikeEntity, points: List<TrackPoint>): String? {
+    val first = points.firstOrNull()
+    val last = points.lastOrNull()
+    return PlaceNames.routeLabel(
+        start = hike.startPlace,
+        end = hike.endPlace,
+        startCoordinates = first?.let { it.latitude to it.longitude },
+        endCoordinates = last?.let { it.latitude to it.longitude },
+    )
 }
 
 internal fun detailMeta(hike: HikeEntity, zone: ZoneId): String {

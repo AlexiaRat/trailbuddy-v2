@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import ro.pub.cs.systems.eim.trailbuddy.R
 import ro.pub.cs.systems.eim.trailbuddy.domain.model.TrackPoint
+import ro.pub.cs.systems.eim.trailbuddy.receivers.GeofenceReceiver
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.HikeFormat
 import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingService
 import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingStatus
@@ -86,7 +87,6 @@ class NotificationHelper(private val context: Context) {
         post(ID_WATCH_REPLY, notification)
     }
 
-    // SOS pornit de pe ceas: alerta pe telefon, cu apel la 112 si trimiterea locatiei
     fun showWatchSos(lastFix: TrackPoint?) {
         val builder = NotificationCompat.Builder(context, CHANNEL_WATCH_SOS)
             .setSmallIcon(R.drawable.ic_stat_trailbuddy)
@@ -107,6 +107,27 @@ class NotificationHelper(private val context: Context) {
 
     fun cancelWatchSos() = manager.cancel(ID_WATCH_SOS)
 
+    fun showBackAtStart(hikeName: String) {
+        fun action(action: String, requestCode: Int): PendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            Intent(context, GeofenceReceiver::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_RETURN)
+            .setSmallIcon(R.drawable.ic_stat_trailbuddy)
+            .setContentTitle("Te-ai intors la punctul de plecare")
+            .setContentText("Opresti inregistrarea pentru \"$hikeName\"?")
+            .setContentIntent(openAppIntent(REQUEST_OPEN_APP))
+            .setAutoCancel(true)
+            .addAction(0, "Stop", action(GeofenceReceiver.ACTION_STOP_HIKE, REQUEST_GEOFENCE_STOP))
+            .addAction(0, "Continua", action(GeofenceReceiver.ACTION_KEEP_GOING, REQUEST_GEOFENCE_CONTINUE))
+            .build()
+        post(ID_BACK_AT_START, notification)
+    }
+
+    fun cancelBackAtStart() = manager.cancel(ID_BACK_AT_START)
+
     fun showLocalMessage(from: String, text: String) {
         val notification = NotificationCompat.Builder(context, CHANNEL_LOCAL)
             .setSmallIcon(R.drawable.ic_stat_trailbuddy)
@@ -119,7 +140,6 @@ class NotificationHelper(private val context: Context) {
         post(ID_LOCAL_MESSAGE, notification)
     }
 
-    // SOS primit de la alt telefon din grupul local (fara internet)
     fun showLocalSos(from: String, lat: Double?, lon: Double?) {
         val builder = NotificationCompat.Builder(context, CHANNEL_LOCAL_SOS)
             .setSmallIcon(R.drawable.ic_stat_trailbuddy)
@@ -157,6 +177,7 @@ class NotificationHelper(private val context: Context) {
         const val CHANNEL_WATCH = "watch"
         const val CHANNEL_WATCH_SOS = "watch_sos"
         const val CHANNEL_LOCAL = "local_group"
+        const val CHANNEL_RETURN = "return_to_start"
         const val CHANNEL_LOCAL_SOS = "local_sos"
 
         const val ID_TRACKING = 1
@@ -164,6 +185,7 @@ class NotificationHelper(private val context: Context) {
         const val ID_WATCH_SOS = 3
         const val ID_LOCAL_MESSAGE = 4
         const val ID_LOCAL_SOS = 5
+        const val ID_BACK_AT_START = 6
 
         private const val REQUEST_OPEN_APP = 100
         private const val REQUEST_PAUSE = 101
@@ -173,6 +195,8 @@ class NotificationHelper(private val context: Context) {
         private const val REQUEST_SHARE_LOCATION = 105
         private const val REQUEST_LOCAL_SOS_MAP = 106
         private const val REQUEST_LOCAL_SOS_DIAL = 107
+        private const val REQUEST_GEOFENCE_STOP = 108
+        private const val REQUEST_GEOFENCE_CONTINUE = 109
 
         fun createChannels(context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java)
@@ -195,6 +219,9 @@ class NotificationHelper(private val context: Context) {
                     context.getString(R.string.channel_watch_sos_name),
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply { enableVibration(true) },
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_RETURN, context.getString(R.string.channel_return_name), NotificationManager.IMPORTANCE_HIGH),
             )
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_LOCAL, context.getString(R.string.channel_local_name), NotificationManager.IMPORTANCE_DEFAULT),

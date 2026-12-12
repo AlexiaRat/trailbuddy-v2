@@ -96,6 +96,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import ro.pub.cs.systems.eim.trailbuddy.data.local.HikeEntity
+import ro.pub.cs.systems.eim.trailbuddy.domain.places.PlaceNames
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.HikeFormat
 import ro.pub.cs.systems.eim.trailbuddy.domain.sync.LocalSyncState
 import ro.pub.cs.systems.eim.trailbuddy.ui.components.ActionTone
@@ -699,7 +700,11 @@ private fun MonthHeader(month: YearMonth, hikes: List<HikeEntity>, modifier: Mod
 
 @Composable
 private fun HikeCard(hike: HikeEntity, showSyncState: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val meta = remember(hike.startTime) { cardMeta(hike.startTime, ZoneId.systemDefault()) }
+    val meta = remember(hike.startTime, hike.startPlace, hike.endPlace) {
+        val base = cardMeta(hike.startTime, ZoneId.systemDefault())
+        val route = PlaceNames.routeLabel(hike.startPlace, hike.endPlace)
+        if (route != null) "$base · $route" else base
+    }
     ActivityCard(
         title = hike.name,
         meta = meta,

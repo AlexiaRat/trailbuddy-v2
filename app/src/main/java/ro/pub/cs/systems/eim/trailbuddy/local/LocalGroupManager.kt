@@ -29,7 +29,6 @@ data class LocalChatEntry(
     val text: String,
     val at: Long,
     val delivered: Boolean = false,
-    // prin cate telefoane a trecut pana la noi (0 = direct de la autor)
     val hops: Int = 0,
 )
 
@@ -46,13 +45,6 @@ data class LocalGroupState(
     val error: String? = null,
 )
 
-/**
- * Grupul local (laboratoarele 6 si 9): fiecare telefon are un ServerSocket TCP pe un fir separat,
- * se anunta prin NSD si se conecteaza la telefoanele gasite. Merge fara internet, cu acelasi Wi-Fi,
- * un hotspot sau un grup Wi-Fi Direct (fara router). Mesajele trec din telefon in telefon (mesh),
- * deci ajung si la cine nu e in raza noastra, daca e cineva intre noi.
- * Pe emulator NSD si Wi-Fi Direct nu merg, de aceea exista si conectarea manuala dupa IP.
- */
 class LocalGroupManager(
     private val context: Context,
     private val tracking: TrackingStateHolder,
@@ -67,7 +59,6 @@ class LocalGroupManager(
     private val nsd = NsdHelper(context) { host, port -> connectTo(host, port) }
     private val mesh = MeshRelay(myId)
 
-    // in grupul Wi-Fi Direct proprietarul grupului are mereu IP-ul lui; ceilalti se conecteaza la el
     val wifiDirect = WifiDirectHelper(context) { isOwner, ownerIp ->
         if (!isOwner && ownerIp != null) connectTo(ownerIp)
     }
@@ -88,7 +79,6 @@ class LocalGroupManager(
             return
         }
         serverSocket = server
-        // firul serverului: accept() blocheaza, deci nu are voie sa ruleze pe main thread
         Thread({ acceptLoop(server) }, "tcp-accept").start()
 
         multicastLock = context.applicationContext.getSystemService(WifiManager::class.java)
@@ -114,7 +104,6 @@ class LocalGroupManager(
         _state.update { it.copy(running = false, peers = emptyList()) }
     }
 
-    // conectare manuala (pe emulator: emulatorul se conecteaza la IP-ul telefonului real)
     fun connectTo(host: String, port: Int = LocalProtocol.PORT) {
         if (links.any { it.address == host }) return
         Thread({
@@ -180,7 +169,6 @@ class LocalGroupManager(
         link.send(LocalMessage.Hello(myId, myName()))
     }
 
-    // mesaj scris de noi: il tinem minte (ca sa nu-l primim inapoi) si il pastram pentru cine apare mai tarziu
     private fun sendOwn(id: Long, message: LocalMessage) {
         mesh.markSeen(myId, id)
         mesh.carry(message, System.currentTimeMillis())
@@ -188,11 +176,9 @@ class LocalGroupManager(
     }
 
     private fun broadcast(message: LocalMessage, except: PeerLink? = null) {
-        // scrierea pe socket e blocanta: o facem pe un fir separat, nu pe main
         Thread({ links.forEach { if (it !== except) it.send(message) } }, "tcp-send").start()
     }
 
-    // mesaj nou primit: il dam mai departe celorlalti (mai putin celui de la care a venit) si il pastram
     private fun relay(from: PeerLink, message: LocalMessage) {
         val copy = mesh.forwardCopy(message) ?: return
         broadcast(copy, except = from)
@@ -202,7 +188,6 @@ class LocalGroupManager(
     private fun onMessage(link: PeerLink, message: LocalMessage) {
         when (message) {
             is LocalMessage.Hello -> {
-                // doua conexiuni spre acelasi telefon (ne-am gasit reciproc prin NSD): o pastram pe prima
                 if (message.peerId == myId || links.any { it !== link && it.peerId == message.peerId }) {
                     link.close()
                     return
@@ -210,7 +195,6 @@ class LocalGroupManager(
                 link.peerId = message.peerId
                 link.name = message.name
                 publishPeers()
-                // store-and-forward: noul venit primeste ce am adunat pana acum
                 mesh.carried(System.currentTimeMillis()).forEach { link.send(it) }
             }
             is LocalMessage.Chat -> {
@@ -282,7 +266,6 @@ class LocalGroupManager(
             .mapNotNull { it.hostAddress }
     }.getOrDefault(emptyList())
 
-    // o conexiune TCP cu alt telefon: un fir citeste linii, scrierea e sincronizata
     private inner class PeerLink(private val socket: Socket) {
         val address: String = socket.inetAddress.hostAddress ?: "?"
 

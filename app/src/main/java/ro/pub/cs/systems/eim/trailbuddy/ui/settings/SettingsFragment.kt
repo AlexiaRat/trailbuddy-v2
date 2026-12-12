@@ -149,7 +149,10 @@ private fun SettingsContent(
                     onPlannedMinutes = viewModel::setPlannedHikeMinutes,
                 )
             }
-            SettingsGroup(title = "Avansat", modifier = Modifier.staggeredAppear(1)) {
+            Staggered(1) {
+                ReturnToStartSection(settings = settings, onEnabled = viewModel::setReturnToStartAlert)
+            }
+            SettingsGroup(title = "Avansat", modifier = Modifier.staggeredAppear(2)) {
                 SettingsRow(
                     title = "Revezi prezentarea",
                     subtitle = "Ecranele de la prima pornire si permisiunile, explicate pe rand",

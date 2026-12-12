@@ -5,11 +5,6 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.util.Log
 
-/**
- * Descoperirea telefoanelor din acelasi Wi-Fi prin NSD (mDNS / DNS-SD), ca la laboratorul 9:
- * fiecare telefon isi anunta serviciul _trailbuddy._tcp cu portul ServerSocket-ului, iar cand
- * gasim alt serviciu il rezolvam (IP + port) si ne conectam la el prin TCP.
- */
 class NsdHelper(context: Context, private val onPeerFound: (host: String, port: Int) -> Unit) {
     private val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
 
@@ -26,7 +21,6 @@ class NsdHelper(context: Context, private val onPeerFound: (host: String, port: 
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {
-                // sistemul poate schimba numele daca e deja folosit in retea
                 myServiceName = info.serviceName
                 Log.d(TAG, "anuntat ca ${info.serviceName}")
             }

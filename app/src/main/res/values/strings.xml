@@ -8,4 +8,5 @@
     <string name="channel_watch_sos_name">SOS de pe ceas</string>
     <string name="channel_local_name">Mesaje din grupul local</string>
     <string name="channel_local_sos_name">SOS din grupul local</string>
+    <string name="channel_return_name">Intoarcerea la start</string>
 </resources>

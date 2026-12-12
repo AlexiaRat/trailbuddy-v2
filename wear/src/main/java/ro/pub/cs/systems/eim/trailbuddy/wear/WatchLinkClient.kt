@@ -79,7 +79,6 @@ class WatchLinkClient(
         send(WatchMessage.QuickReply(id, code.name, code.label, now))
     }
 
-    // numaratoarea lasa timp de anulare daca SOS-ul a fost apasat din greseala
     fun startSos() {
         if (state.value.sos !is SosPhase.None) return
         sosJob = scope.launch {
@@ -129,7 +128,6 @@ class WatchLinkClient(
 
         if (btState == BluetoothLink.STATE_CONNECTED) {
             send(WatchMessage.Ping(System.currentTimeMillis()))
-            // SOS dat cat timp telefonul era departe: il trimitem acum
             val sos = state.value.sos
             if (sos is SosPhase.Sent && !sos.delivered) sendSos()
         }

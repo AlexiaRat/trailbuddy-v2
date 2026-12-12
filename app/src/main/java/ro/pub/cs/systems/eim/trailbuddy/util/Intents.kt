@@ -7,6 +7,8 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
 import java.util.Locale
 
 object Intents {
@@ -18,6 +20,15 @@ object Intents {
 
     fun mapsLink(latitude: Double, longitude: Double): String =
         String.format(Locale.ROOT, "https://maps.google.com/?q=%.5f,%.5f", latitude, longitude)
+
+    fun shareGpx(context: Context, file: File): Intent {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("application/gpx+xml")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return Intent.createChooser(send, "Exporta traseul GPX")
+    }
 
     fun shareText(text: String): Intent =
         Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)

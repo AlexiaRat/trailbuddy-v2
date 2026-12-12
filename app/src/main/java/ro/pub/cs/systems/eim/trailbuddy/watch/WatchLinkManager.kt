@@ -22,7 +22,6 @@ import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingStateHolder
 import ro.pub.cs.systems.eim.trailbuddy.tracking.TrackingUiState
 
 data class WatchLinkState(
-
     val bluetoothState: Int = BluetoothLink.STATE_NONE,
     val deviceName: String? = null,
     val permissionMissing: Boolean = false,
@@ -31,7 +30,6 @@ data class WatchLinkState(
 
     val lastSeen: Long? = null,
     val messages: List<ChatEntry> = emptyList(),
-    // momentul in care ceasul a trimis SOS; null daca nu e nicio alerta activa
     val sosAt: Long? = null,
 )
 
@@ -79,7 +77,6 @@ class WatchLinkManager(
 
     fun disconnect() = bluetooth.disconnect()
 
-    // mesaj de pe telefon pe ceas; false daca textul e gol sau ceasul nu e conectat
     fun sendText(text: String): Boolean {
         val clean = WatchTexts.sanitize(text) ?: return false
         if (bluetooth.linkState != BluetoothLink.STATE_CONNECTED) return false
@@ -110,7 +107,6 @@ class WatchLinkManager(
     }
 
     private fun onQuickReply(reply: WatchMessage.QuickReply) {
-        // confirmam mereu, si pentru un duplicat, ca ceasul sa nu-l mai retrimita
         send(WatchMessage.Ack(reply.id))
         val text = QuickReplyCode.fromCode(reply.code)?.label ?: reply.text
         log.incoming(reply.id, text, reply.sentAt) ?: return

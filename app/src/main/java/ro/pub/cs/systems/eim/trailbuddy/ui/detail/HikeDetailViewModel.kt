@@ -19,7 +19,11 @@ import ro.pub.cs.systems.eim.trailbuddy.TrailBuddyApp
 import ro.pub.cs.systems.eim.trailbuddy.data.HikeRepository
 import ro.pub.cs.systems.eim.trailbuddy.data.local.HikeEntity
 import ro.pub.cs.systems.eim.trailbuddy.data.local.Visibility
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ro.pub.cs.systems.eim.trailbuddy.domain.gpx.GpxWriter
 import ro.pub.cs.systems.eim.trailbuddy.domain.model.TrackPoint
+import java.io.File
 import ro.pub.cs.systems.eim.trailbuddy.domain.stats.HikeFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,6 +32,7 @@ import java.util.Locale
 class HikeDetailViewModel(
     private val app: Application,
     private val repository: HikeRepository,
+    private val ensurePlaces: suspend (String) -> Unit,
     savedStateHandle: SavedStateHandle,
 
     val canSync: Boolean = true,
@@ -55,6 +60,7 @@ class HikeDetailViewModel(
         viewModelScope.launch {
             _points.value = repository.getPoints(hikeId)
             _loading.value = false
+            runCatching { ensurePlaces(hikeId) }
         }
     }
 
@@ -72,6 +78,19 @@ class HikeDetailViewModel(
         viewModelScope.launch {
             repository.delete(hikeId)
             onDeleted()
+        }
+    }
+
+    suspend fun exportGpx(): File? {
+        val current = hike.value ?: return null
+        val pts = points.value.ifEmpty { repository.getPoints(hikeId) }
+        if (pts.isEmpty()) return null
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val dir = File(app.cacheDir, "gpx").apply { mkdirs() }
+                val safeName = current.name.replace(Regex("[^A-Za-z0-9 _-]"), "_").trim().ifEmpty { "traseu" }
+                File(dir, "$safeName.gpx").apply { writeText(GpxWriter.write(current.name, pts)) }
+            }.getOrNull()
         }
     }
 
@@ -99,6 +118,7 @@ class HikeDetailViewModel(
                 HikeDetailViewModel(
                     app = app,
                     repository = container.hikeRepository,
+                    ensurePlaces = { id -> container.hikePlaces.ensure(id) },
                     savedStateHandle = createSavedStateHandle(),
                     canSync = session != null && !session.isLocal && container.firebase.available,
                 )

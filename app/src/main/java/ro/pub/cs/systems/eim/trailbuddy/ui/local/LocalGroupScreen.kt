@@ -75,7 +75,6 @@ fun LocalGroupScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var manualIp by rememberSaveable { mutableStateOf("") }
     var confirmSos by remember { mutableStateOf(false) }
 
-    // grupul porneste cand intri pe ecran si ramane pornit cat traieste aplicatia
     LifecycleResumeEffect(Unit) {
         group.start()
         onPauseOrDispose { }
@@ -320,7 +319,6 @@ private fun Bubble(entry: LocalChatEntry) {
     }
 }
 
-// mesajul a trecut prin alte telefoane pana la noi
 private fun viaText(hops: Int): String = when (hops) {
     0 -> ""
     1 -> " · prin 1 telefon"

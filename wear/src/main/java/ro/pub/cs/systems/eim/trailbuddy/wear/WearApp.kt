@@ -13,7 +13,6 @@ import ro.pub.cs.systems.eim.trailbuddy.watch.ChatEntry
 import ro.pub.cs.systems.eim.trailbuddy.watch.WatchMessage
 
 data class WatchUiState(
-
     val bluetoothState: Int = BluetoothLink.STATE_NONE,
     val phoneName: String? = null,
 
@@ -27,7 +26,6 @@ data class WatchUiState(
 sealed interface SosPhase {
     data object None : SosPhase
     data class Countdown(val secondsLeft: Int) : SosPhase
-    // delivered = telefonul e conectat si mesajul a plecat
     data class Sent(val delivered: Boolean) : SosPhase
 }
 

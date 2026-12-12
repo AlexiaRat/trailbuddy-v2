@@ -19,6 +19,7 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
 
     fun setGpsInterval(seconds: Int) = save { repository.setGpsInterval(seconds) }
     fun setPlannedHikeMinutes(minutes: Int) = save { repository.setPlannedHikeMinutes(minutes) }
+    fun setReturnToStartAlert(enabled: Boolean) = save { repository.setReturnToStartAlert(enabled) }
 
     private fun save(block: suspend () -> Unit) {
         viewModelScope.launch { block() }

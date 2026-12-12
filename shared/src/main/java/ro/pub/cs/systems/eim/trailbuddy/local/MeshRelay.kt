@@ -1,11 +1,5 @@
 package ro.pub.cs.systems.eim.trailbuddy.local
 
-/**
- * Logica de mesh (store-and-forward), fara Android, ca sa poata fi testata pe JVM:
- * - fiecare mesaj e identificat prin (origin, id); unul deja vazut nu se mai livreaza si nu se mai trimite;
- * - un mesaj nou se da mai departe cu ttl - 1, pana ajunge la 0;
- * - telefonul pastreaza mesajele o vreme si le da oricui se conecteaza mai tarziu.
- */
 class MeshRelay(
     private val myId: String,
     private val seenCapacity: Int = 500,
@@ -15,7 +9,6 @@ class MeshRelay(
     private val seen = LinkedHashSet<String>()
     private val carried = ArrayDeque<Pair<LocalMessage, Long>>()
 
-    // true daca mesajul e nou si nu e chiar al nostru intors inapoi
     @Synchronized
     fun accept(origin: String, id: Long): Boolean {
         if (origin == myId) return false
@@ -29,7 +22,6 @@ class MeshRelay(
         return true
     }
 
-    // ce dam mai departe: aceeasi informatie, cu un telefon in plus pe drum; null cand ttl s-a terminat
     fun forwardCopy(message: LocalMessage): LocalMessage? = when (message) {
         is LocalMessage.Chat -> if (message.ttl > 1) message.copy(ttl = message.ttl - 1, hops = message.hops + 1) else null
         is LocalMessage.Sos -> if (message.ttl > 1) message.copy(ttl = message.ttl - 1, hops = message.hops + 1) else null

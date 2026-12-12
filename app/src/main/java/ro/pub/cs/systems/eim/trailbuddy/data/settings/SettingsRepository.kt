@@ -20,6 +20,7 @@ data class AppSettings(
     val plannedHikeMinutes: Int = 180,
     val defaultVisibility: Visibility = Visibility.FRIENDS,
     val localMode: Boolean = false,
+    val returnToStartAlert: Boolean = false,
 )
 
 data class CachedWeather(val json: String, val fetchedAt: Long)
@@ -32,6 +33,7 @@ class SettingsRepository(private val context: Context) {
             defaultVisibility = p[DEFAULT_VISIBILITY]?.let { runCatching { Visibility.valueOf(it) }.getOrNull() }
                 ?: Visibility.FRIENDS,
             localMode = p[LOCAL_MODE] ?: false,
+            returnToStartAlert = p[RETURN_TO_START] ?: false,
         )
     }
 
@@ -45,6 +47,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setPlannedHikeMinutes(minutes: Int) = edit { it[PLANNED_MINUTES] = minutes.coerceIn(30, 12 * 60) }
     suspend fun setDefaultVisibility(value: Visibility) = edit { it[DEFAULT_VISIBILITY] = value.name }
     suspend fun setLocalMode(enabled: Boolean) = edit { it[LOCAL_MODE] = enabled }
+    suspend fun setReturnToStartAlert(enabled: Boolean) = edit { it[RETURN_TO_START] = enabled }
     suspend fun setOnboardingDone(done: Boolean) = edit { it[ONBOARDING_DONE] = done }
 
     suspend fun cachedWeather(): CachedWeather? {
@@ -68,6 +71,7 @@ class SettingsRepository(private val context: Context) {
         val DEFAULT_VISIBILITY = stringPreferencesKey("default_visibility")
         val LOCAL_MODE = booleanPreferencesKey("local_mode")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val RETURN_TO_START = booleanPreferencesKey("return_to_start_alert")
         val WEATHER_JSON = stringPreferencesKey("weather_cache_json")
         val WEATHER_AT = longPreferencesKey("weather_cache_at")
     }

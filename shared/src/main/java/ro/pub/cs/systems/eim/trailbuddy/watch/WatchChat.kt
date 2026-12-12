@@ -15,10 +15,8 @@ enum class QuickReplyCode(val label: String) {
 object WatchTexts {
     val PRESETS = listOf("Pauza 10 min", "Ne vedem la cabana", "Bea apa", "Ajung in 15 min", "Mergi mai incet")
 
-    // ecranul ceasului e mic, nu trimitem romane
     const val MAX_LENGTH = 160
 
-    // pe fir un mesaj e o linie, deci rupturile de rand devin spatii
     fun sanitize(text: String): String? {
         val collapsed = text.trim().replace(Regex("\\s+"), " ")
         if (collapsed.isEmpty()) return null
@@ -36,7 +34,6 @@ data class ChatEntry(
     val delivered: Boolean = false,
 )
 
-// ultimele mesaje, cele mai noi primele; apelat si de pe thread-urile Bluetooth, deci sincronizat
 class WatchMessageLog(private val capacity: Int = 50) {
     private val entries = ArrayDeque<ChatEntry>()
     private var lastId = 0L
@@ -50,7 +47,6 @@ class WatchMessageLog(private val capacity: Int = 50) {
     @Synchronized
     fun outgoing(id: Long, text: String, at: Long) = add(ChatEntry(id, ChatDirection.OUT, text, at))
 
-    // acelasi id primit de doua ori (retrimis dupa reconectare) nu se adauga iar
     @Synchronized
     fun incoming(id: Long, text: String, at: Long): ChatEntry? {
         if (entries.any { it.direction == ChatDirection.IN && it.id == id }) return null

@@ -116,6 +116,11 @@ class HikeRepository(
         return moved
     }
 
+    suspend fun setPlaces(hikeId: String, startPlace: String?, endPlace: String?) {
+        if (startPlace == null && endPlace == null) return
+        modify(hikeId) { it.copy(startPlace = startPlace ?: it.startPlace, endPlace = endPlace ?: it.endPlace) }
+    }
+
     private suspend fun modify(hikeId: String, change: (HikeEntity) -> HikeEntity) {
         val hike = dao.getHike(hikeId) ?: return
         dao.upsertHike(change(hike).copy(updatedAt = clock(), syncState = LocalSyncState.DIRTY))
